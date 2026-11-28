@@ -5,6 +5,7 @@ export const translations = {
     nav_skills: "Habilidades",
     nav_projects: "Proyectos",
     nav_certificates: "Certificados",
+    nav_surveys: "Encuestas",
     nav_timeline: "Experiencia",
     nav_contact: "Contacto",
     
@@ -100,6 +101,7 @@ export const translations = {
     nav_skills: "Skills",
     nav_projects: "Projects",
     nav_certificates: "Certificates",
+    nav_surveys: "Surveys",
     nav_timeline: "Experience",
     nav_contact: "Contact",
     

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import Navbar from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
 import Hero from './components/sections/Hero';
@@ -11,33 +11,28 @@ import InteractiveBackground from './components/ui/InteractiveBackground';
 import { projectsData } from './data/projectsData';
 import './styles/background.css';
 
+const SurveysModule = lazy(() => import('./components/surveys/SurveysModule'));
+
 function App() {
   const [activeProject, setActiveProject] = useState(null);
+  const [currentPathname, setCurrentPathname] = useState(() => window.location.pathname);
 
   useEffect(() => {
-    // Al cargar la página, verificamos si hay una URL que corresponda a un proyecto
-    const path = window.location.pathname.replace(/^\//, ''); // quitamos el slash inicial
-    if (path) {
-      const project = projectsData.find(p => p.urlSlug === path);
-      if (project) {
-        setActiveProject(project);
-      }
-    }
-
-    // Escuchar el botón de "Atrás" del navegador
-    const handlePopState = () => {
-      const currentPath = window.location.pathname.replace(/^\//, '');
-      if (currentPath) {
-        const project = projectsData.find(p => p.urlSlug === currentPath);
+    const syncRouteFromLocation = () => {
+      const pathname = window.location.pathname;
+      setCurrentPathname(pathname);
+      const path = pathname.replace(/^\//, '');
+      if (path && !path.startsWith('encuestas')) {
+        const project = projectsData.find((p) => p.urlSlug === path);
         setActiveProject(project || null);
       } else {
         setActiveProject(null);
       }
     };
 
-    window.addEventListener('popstate', handlePopState);
+    syncRouteFromLocation();
+    window.addEventListener('popstate', syncRouteFromLocation);
 
-    // Si se entra con un ancla (ej: devseba.cl/#proyectos), bajar a esa sección cuando ya esté renderizada
     const hashTimer = window.location.hash
       ? setTimeout(() => {
           const target = document.querySelector(window.location.hash);
@@ -46,7 +41,7 @@ function App() {
       : null;
 
     return () => {
-      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('popstate', syncRouteFromLocation);
       if (hashTimer) clearTimeout(hashTimer);
     };
   }, []);
@@ -57,11 +52,9 @@ function App() {
     if (activeProject) {
       setWasInProject(true);
     } else if (wasInProject) {
-      // Cuando volvemos al inicio desde un proyecto, hacemos scroll a la sección de proyectos
       setTimeout(() => {
         const section = document.getElementById('proyectos');
         if (section) {
-          // Usamos scrollIntoView con un pequeño ajuste para el navbar
           const y = section.getBoundingClientRect().top + window.scrollY - 80;
           window.scrollTo({ top: y, behavior: 'auto' });
         }
@@ -72,26 +65,48 @@ function App() {
 
   const handleViewProject = (project) => {
     setActiveProject(project);
+    setCurrentPathname(`/${project.urlSlug}`);
     window.history.pushState({}, '', `/${project.urlSlug}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleBackToHome = () => {
     setActiveProject(null);
+    setCurrentPathname('/');
     window.history.pushState({}, '', '/');
   };
+
+  const handleNavigateRoute = (newPath) => {
+    setActiveProject(null);
+    setCurrentPathname(newPath);
+    window.history.pushState({}, '', newPath);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const isSurveysRoute = currentPathname.replace(/^\//, '').startsWith('encuestas');
+
+  // Ruta oculta /encuestas completamente independiente del portafolio principal
+  if (isSurveysRoute) {
+    return (
+      <Suspense
+        fallback={
+          <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', fontFamily: 'system-ui' }}>
+            Cargando plataforma de encuestas...
+          </div>
+        }
+      >
+        <SurveysModule currentPath={currentPathname} onNavigate={handleNavigateRoute} />
+      </Suspense>
+    );
+  }
 
   return (
     <>
       <InteractiveBackground />
-      
-      {/* Si hay un proyecto activo, ocultamos el Navbar y las secciones principales */}
+
       {activeProject ? (
         <main>
-          <ProjectDetails 
-            project={activeProject} 
-            onBack={handleBackToHome} 
-          />
+          <ProjectDetails project={activeProject} onBack={handleBackToHome} />
         </main>
       ) : (
         <>
